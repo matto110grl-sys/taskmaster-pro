@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="es" class="dark"> <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskMaster PRO - Gestor Inteligente</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        :root {
+            --primary: #818cf8; /* Indigo-400 for better visibility */
+            --primary-dark: #6366f1; /* Indigo-500 */
+            --secondary: #10b981;
+            --danger: #f87171; /* Red-400 */
+            --warning: #fbbf24; /* Amber-400 */
+            color-scheme: dark; /* Helps browser UI like scrollbars adapt */
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #111827; /* Gray-900 */
+            color: #d1d5db; /* Gray-300 */
+        }
+        
+        /* Prioridades con borde más sutil */
+        .priority-high { border-left: 4px solid var(--danger); }
+        .priority-medium { border-left: 4px solid var(--warning); }
+        .priority-low { border-left: 4px solid var(--secondary); }
+        
+        .progress-fill {
+            height: 8px;
+            border-radius: 4px;
+            background-color: var(--primary);
+            transition: width 0.5s ease;
+        }
+        
+        /* Recomendación AI con gradiente oscuro */
+        .ai-recommendation {
+            background: linear-gradient(90deg, rgba(79, 70, 229, 0.15) 0%, rgba(31, 41, 55, 0.1) 100%);
+            border-left: 3px solid var(--primary);
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .animate-fadeIn {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+        
+        .notification-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background-color: var(--danger);
+            color: white;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            font-size: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        /* Tareas completadas con estilo oscuro */
+        .task-completed {
+            opacity: 0.6;
+            background-color: #1f2937; /* Gray-800 */
+        }
+
+        /* Estilos para SweetAlert2 en modo oscuro */
+        .swal2-popup {
+            background-color: #1f2937 !important; /* Gray-800 */
+            color: #d1d5db !important; /* Gray-300 */
+        }
+        .swal2-title {
+            color: #f9fafb !important; /* Gray-50 */
+        }
+        .swal2-close-button {
+            color: #9ca3af !important; /* Gray-400 */
+        }
+        .swal2-close-button:hover {
+            color: var(--primary) !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-900 text-gray-300">
+    <div class="container mx-auto px-4 py-8">
+        <header class="mb-8">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h1 class="text-3xl font-bold text-gray-100 flex items-center">
+                        <span class="bg-gray-800 text-indigo-400 rounded-lg p-2 mr-3">
+                            <svg xmlns="http://www.w.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" ></path>
+                            </svg>
+                        </span>
+                        TaskMaster PRO
+                    </h1>
+                    <p class="text-gray-400 mt-1">Gestor inteligente con notificaciones push</p>
+                </div>
+                
+                <button id="notificationBtn" class="relative p-2 rounded-full text-gray-400 hover:bg-gray-800">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" ></path>
+                    </svg>
+                    <span id="notificationCounter" class="notification-badge hidden">0</span>
+                </button>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-1">
+                <div class="bg-gray-800 rounded-xl shadow-lg p-6 sticky top-6">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-100">Nueva tarea</h2>
+                    <form id="taskForm" class="space-y-4">
+                        <div>
+                            <label for="taskTitle" class="block text-sm font-medium text-gray-400 mb-1">Título</label>
+                            <input type="text" id="taskTitle" required class="w-full px-4 py-2 rounded-lg border bg-gray-700 border-gray-600 text-gray-200 placeholder-gray-500 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                        </div>
+                        
+                        <div>
+                            <label for="taskDescription" class="block text-sm font-medium text-gray-400 mb-1">Descripción</label>
+                            <textarea id="taskDescription" rows="3" class="w-full px-4 py-2 rounded-lg border bg-gray-700 border-gray-600 text-gray-200 placeholder-gray-500 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"></textarea>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label for="taskDueDate" class="block text-sm font-medium text-gray-400 mb-1">Fecha límite</label>
+                                <input type="date" id="taskDueDate" class="w-full px-4 py-2 rounded-lg border bg-gray-700 border-gray-600 text-gray-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            </div>
+                            
+                            <div>
+                                <label for="taskPriority" class="block text-sm font-medium text-gray-400 mb-1">Prioridad</label>
+                                <select id="taskPriority" class="w-full px-4 py-2 rounded-lg border bg-gray-700 border-gray-600 text-gray-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                    <option value="1">Alta</option>
+                                    <option value="2" selected>Media</option>
+                                    <option value="3">Baja</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label for="taskCategory" class="block text-sm font-medium text-gray-400 mb-1">Categoría</label>
+                            <select id="taskCategory" class="w-full px-4 py-2 rounded-lg border bg-gray-700 border-gray-600 text-gray-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                <option value="Trabajo">Trabajo</option>
+                                <option value="Personal">Personal</option>
+                                <option value="Estudio">Estudio</option>
+                                <option value="Salud">Salud</option>
+                                <option value="Otro">Otro</option>
+                            </select>
+                        </div>
+                        
+                        <div class="flex items-center justify-between">
+                            <label class="flex items-center space-x-2 cursor-pointer">
+                                <input type="checkbox" id="taskReminder" class="rounded text-indigo-500 bg-gray-600 border-gray-500 focus:ring-indigo-500" checked>
+                                <span class="text-sm text-gray-400">Recordatorios push</span>
+                            </label>
+                            
+                            <button type="button" id="testNotificationBtn" class="text-xs text-indigo-400 hover:text-indigo-300">
+                                Probar notificación
+                            </button>
+                        </div>
+                        
+                        <button type="submit" class="w-full bg-indigo-600 text-white py-2 px-4 rounded-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-gray-800 transition">
+                            Agregar tarea
+                        </button>
+                    </form>
+                </div>
+                
+                <div class="bg-gray-800 rounded-xl shadow-lg p-6 mt-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-xl font-semibold text-gray-100">Progreso</h2>
+                        <button id="refreshAnalysisBtn" class="p-1 text-indigo-400 hover:text-indigo-300">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" ></path>
+                            </svg>
+                        </button>
+                    </div>
+                    
+                    <div id="progressAnalysis" class="space-y-4">
+                        </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-2">
+                <div class="bg-gray-800 rounded-xl shadow-lg overflow-hidden">
+                    <div class="p-4 border-b border-gray-700">
+                        <div class="flex flex-wrap items-center justify-between gap-4">
+                            <div class="flex space-x-2">
+                                <button id="filterAll" class="px-3 py-1 bg-indigo-600 text-white rounded-full text-sm">Todas</button>
+                                <button id="filterToday" class="px-3 py-1 bg-gray-700 text-gray-300 rounded-full text-sm hover:bg-gray-600">Hoy</button>
+                                <button id="filterHigh" class="px-3 py-1 bg-gray-700 text-gray-300 rounded-full text-sm hover:bg-gray-600">Prioridad alta</button>
+                                <button id="filterPending" class="px-3 py-1 bg-gray-700 text-gray-300 rounded-full text-sm hover:bg-gray-600">Pendientes</button>
+                            </div>
+                            
+                            <div class="relative">
+                                <input type="text" id="taskSearch" placeholder="Buscar..." class="pl-8 pr-4 py-1 rounded-full border bg-gray-700 border-gray-600 text-gray-200 placeholder-gray-500 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 absolute left-3 top-2 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" ></path>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="divide-y divide-gray-700">
+                        <div id="taskList" class="divide-y divide-gray-700">
+                            </div>
+                    </div>
+                </div>
+
+                <div id="aiRecommendations" class="mt-6 bg-gray-800 rounded-xl shadow-lg overflow-hidden">
+                    <div class="p-4 bg-gray-900/50 border-b border-gray-700">
+                        <h2 class="text-lg font-semibold text-indigo-300 flex items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" ></path>
+                            </svg>
+                            Recomendaciones AI
+                        </h2>
+                    </div>
+                    <div class="p-4">
+                        <div id="dynamicRecommendations">
+                            </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="notificationModal" class="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50 hidden">
+        <div class="bg-gray-800 rounded-xl shadow-xl w-full max-w-md max-h-[80vh] overflow-hidden">
+            <div class="p-4 border-b border-gray-700 bg-indigo-700 text-white">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-semibold">Notificaciones</h3>
+                    <button id="closeNotificationModal" class="p-1 rounded-full hover:bg-indigo-800 focus:outline-none">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" ></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <div class="p-4 overflow-y-auto">
+                <div id="notificationList" class="space-y-3">
+                    </div>
+            </div>
+            <div class="p-4 border-t border-gray-700 text-right">
+                <button id="clearNotifications" class="text-sm text-red-500 hover:text-red-400">Limpiar todas</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Database
+        let tasks = JSON.parse(localStorage.getItem('taskmaster-pro-tasks')) || [];
+        let notifications = JSON.parse(localStorage.getItem('taskmaster-pro-notifications')) || [];
+        
+        // AI Class
+        class TaskMasterAI {
+            constructor() {
+                this.tips = {
+                    general: [
+                        "Divide grandes proyectos en tareas más pequeñas",
+                        "Prioriza usando 'Comer la rana primero'",
+                        "Revisa tu lista cada mañana",
+                        "Usa la técnica Pomodoro",
+                        "Aprende a decir no"
+                    ],
+                    work: [
+                        "Programa reuniones temprano",
+                        "Usa la regla 80/20",
+                        "Agrupa tareas similares",
+                        "Automatiza lo repetitivo",
+                        "Bloquea horarios para trabajo enfocado"
+                    ],
+                    study: [
+                        "Intercala materias para mejor retención",
+                        "Enseña a otros lo aprendido",
+                        "Haz resúmenes con tus palabras",
+                        "Toma descansos regulares",
+                        "Usa mnemotécnicos"
+                    ]
+                };
+                
+                this.examples = {
+                    project: "Ejemplo proyecto web: 1) Objetivos 2) Requerimientos 3) Cronograma 4) Tareas 5) Revisiones",
+                    report: "Ejemplo informe: 1) Datos 2) KPIs 3) Tendencias 4) Conclusiones 5) Formato",
+                    learning: "Ejemplo aprender lenguaje: 1) Fundamentos 2) Mini proyectos 3) Patrones 4) Proyecto final"
+                };
+            }
+            
+            generateTaskRecommendation(task) {
+                const urgency = this.calculateUrgency(task.dueDate);
+                return `Para esta tarea ${this.getPriorityText(task.priority)}, te recomiendo ${this.getTimingAdvice(urgency)}. ${this.getRandomTip(task.category)}`;
+            }
+            
+            calculateUrgency(dueDate) {
+                const today = new Date();
+                const due = new Date(dueDate);
+                const diffDays = Math.ceil((due - today) / (1000 * 60 * 60 * 24));
+                
+                if (diffDays < 0) return 'overdue';
+                if (diffDays === 0) return 'today';
+                if (diffDays <= 1) return 'urgent';
+                if (diffDays <= 3) return 'soon';
+                return 'future';
+            }
+            
+            getPriorityText(priority) {
+                return ['alta', 'media', 'baja'][priority - 1];
+            }
+            
+            getTimingAdvice(urgency) {
+                const advice = {
+                    overdue: "abordarla inmediatamente",
+                    today: "completarla hoy mismo",
+                    urgent: "trabajar en ella ahora",
+                    soon: "planificarla pronto",
+                    future: "programarla con anticipación"
+                };
+                return advice[urgency];
+            }
+            
+            getRandomTip(category) {
+                const tips = this.tips.general.concat(this.tips[category.toLowerCase()] || []);
+                return tips[Math.floor(Math.random() * tips.length)];
+            }
+            
+            generateTaskInsights(task) {
+                return {
+                    recommendation: this.generateTaskRecommendation(task),
+                    tips: [this.getRandomTip(task.category), this.getRandomTip(task.category)],
+                    example: this.examples[task.category] || "Ejemplo: 1) Objetivo 2) Pasos 3) Tiempos 4) Ejecución 5) Revisión"
+                };
+            }
+        }
+        
+        // Initialize AI
+        const taskMasterAI = new TaskMasterAI();
+        
+        // DOM Elements
+        const taskForm = document.getElementById('taskForm');
+        const taskList = document.getElementById('taskList');
+        const progressAnalysis = document.getElementById('progressAnalysis');
+        const dynamicRecommendations = document.getElementById('dynamicRecommendations');
+        const notificationBtn = document.getElementById('notificationBtn');
+        const notificationModal = document.getElementById('notificationModal');
+        const notificationList = document.getElementById('notificationList');
+        const notificationCounter = document.getElementById('notificationCounter');
+        const testNotificationBtn = document.getElementById('testNotificationBtn');
+        
+        // Event Listeners
+        taskForm.addEventListener('submit', handleTaskSubmit);
+        document.getElementById('refreshAnalysisBtn').addEventListener('click', updateProgressAnalysis);
+        document.getElementById('taskSearch').addEventListener('input', handleTaskSearch);
+        notificationBtn.addEventListener('click', toggleNotificationModal);
+        document.getElementById('closeNotificationModal').addEventListener('click', closeModal);
+        document.getElementById('clearNotifications').addEventListener('click', clearAllNotifications);
+        testNotificationBtn.addEventListener('click', testNotification);
+        
+        // Filters
+        document.getElementById('filterAll').addEventListener('click', () => renderTasks(tasks));
+        document.getElementById('filterToday').addEventListener('click', filterTodayTasks);
+        document.getElementById('filterHigh').addEventListener('click', filterHighPriority);
+        document.getElementById('filterPending').addEventListener('click', filterPendingTasks);
+        
+        // Initialize
+        renderTasks(tasks);
+        updateProgressAnalysis();
+        updateAIRecommendations();
+        updateNotificationCounter();
+        setupPushNotifications();
+        checkForTaskReminders();
+        
+        // Handle task submission
+        function handleTaskSubmit(e) {
+            e.preventDefault();
+            
+            const title = document.getElementById('taskTitle').value;
+            const description = document.getElementById('taskDescription').value;
+            const dueDate = document.getElementById('taskDueDate').value || new Date().toISOString().split('T')[0];
+            const priority = parseInt(document.getElementById('taskPriority').value);
+            const category = document.getElementById('taskCategory').value;
+            const reminder = document.getElementById('taskReminder').checked;
+            
+            const newTask = {
+                id: Date.now().toString(),
+                title,
+                description,
+                dueDate,
+                priority,
+                category,
+                completed: false,
+                createdAt: new Date().toISOString(),
+                reminder,
+                color: getRandomColor()
+            };
+            
+            newTask.aiInsights = taskMasterAI.generateTaskInsights(newTask);
+            
+            tasks.unshift(newTask);
+            saveTasks();
+            renderTasks(tasks);
+            updateProgressAnalysis();
+            updateAIRecommendations();
+            
+            taskForm.reset();
+            
+            if (reminder) {
+                const message = `Nueva tarea: "${title}" para el ${dueDate}`;
+                showNotification("Tarea creada", message);
+                addNotification({
+                    id: `task_${newTask.id}`,
+                    title: "Tarea creada",
+                    message: message,
+                    date: new Date().toISOString(),
+                    read: false,
+                    type: "task_created"
+                });
+            }
+            
+            checkForTaskReminders();
+        }
+        
+        // Render tasks
+        function renderTasks(tasksToRender) {
+            taskList.innerHTML = '';
+            
+            if (tasksToRender.length === 0) {
+                taskList.innerHTML = `
+                    <div class="p-8 text-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mx-auto text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" ></path>
+                        </svg>
+                        <h3 class="mt-2 text-lg font-medium text-gray-300">No hay tareas</h3>
+                        <p class="mt-1 text-sm text-gray-500">Agrega una nueva tarea</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            tasksToRender.forEach((task, index) => {
+                const taskElement = document.createElement('div');
+                taskElement.className = `p-4 task-item ${task.completed ? 'task-completed' : ''} animate-fadeIn priority-${task.priority === 1 ? 'high' : task.priority === 2 ? 'medium' : 'low'}`;
+                taskElement.dataset.id = task.id;
+                
+                const dueDate = new Date(task.dueDate);
+                const today = new Date();
+                const isOverdue = dueDate < today && !task.completed;
+                
+                taskElement.innerHTML = `
+                    <div class="flex items-start justify-between">
+                        <div class="flex items-start space-x-3">
+                            <button class="complete-task-btn p-1 rounded-full ${task.completed ? 'bg-indigo-500/20 text-indigo-400' : 'hover:bg-gray-700'}">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${task.completed ? 'M5 13l4 4L19 7' : 'M12 4v16m8-8H4'}" ></path>
+                                </svg>
+                            </button>
+                            
+                            <div class="flex-1">
+                                <div class="flex items-center space-x-2 flex-wrap">
+                                    <h3 class="font-medium ${task.completed ? 'line-through text-gray-500' : 'text-gray-100'}">${task.title}</h3>
+                                    <span class="text-xs px-2 py-0.5 rounded-full ${task.priority === 1 ? 'bg-red-500/20 text-red-300' : task.priority === 2 ? 'bg-yellow-500/20 text-yellow-300' : 'bg-green-500/20 text-green-300'}">
+                                        ${['Alta', 'Media', 'Baja'][task.priority - 1]}
+                                    </span>
+                                    ${isOverdue && !task.completed ? '<span class="text-xs px-2 py-0.5 rounded-full bg-red-500/20 text-red-300">Atrasada</span>' : ''}
+                                </div>
+                                
+                                ${task.description ? `<p class="mt-1 text-sm text-gray-400">${task.description}</p>` : ''}
+                                
+                                <div class="mt-2 flex items-center space-x-4 text-xs text-gray-400">
+                                    <span class="flex items-center">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" ></path>
+                                        </svg>
+                                        ${dueDate.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}
+                                    </span>
+                                    <span class="flex items-center">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" ></path>
+                                        </svg>
+                                        ${task.category}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="flex space-x-1">
+                            <button class="task-info-btn p-1 text-indigo-400 hover:text-indigo-300 rounded-full hover:bg-indigo-500/10">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" ></path>
+                                </svg>
+                            </button>
+                            <button class="delete-task-btn p-1 text-red-500 hover:text-red-400 rounded-full hover:bg-red-500/10">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" ></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                
+                    ${task.completed ? '' : `
+                        <div class="ai-recommendation mt-3 p-3 rounded-lg text-sm text-gray-300">
+                            <div class="flex items-start">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 flex-shrink-0 text-indigo-400 mt-0.5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" ></path>
+                                </svg>
+                                <div>
+                                    <p class="font-medium text-gray-200">Recomendación AI</p>
+                                    <p>${task.aiInsights.recommendation}</p>
+                                </div>
+                            </div>
+                        </div>
+                    `}
+                `;
+                
+                taskList.appendChild(taskElement);
+            });
+            
+            // Add event listeners
+            document.querySelectorAll('.complete-task-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const taskId = this.closest('.task-item').dataset.id;
+                    toggleTaskComplete(taskId);
+                });
+            });
+            
+            document.querySelectorAll('.delete-task-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const taskId = this.closest('.task-item').dataset.id;
+                    deleteTask(taskId);
+                });
+            });
+            
+            document.querySelectorAll('.task-info-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const taskId = this.closest('.task-item').dataset.id;
+                    showTaskDetails(taskId);
+                });
+            });
+        }
+        
+        // Toggle task completion
+        function toggleTaskComplete(taskId) {
+            const task = tasks.find(t => t.id === taskId);
+            if (task) {
+                task.completed = !task.completed;
+                task.completedAt = task.completed ? new Date().toISOString() : null;
+                saveTasks();
+                renderTasks(tasks);
+                updateProgressAnalysis();
+                updateAIRecommendations();
+                
+                if (task.completed) {
+                    const message = `¡Completada: "${task.title}"`;
+                    showNotification("Tarea completada", message);
+                    addNotification({
+                        id: `completed_${taskId}`,
+                        title: "Tarea completada",
+                        message: message,
+                        date: new Date().toISOString(),
+                        read: false,
+                        type: "task_completed"
+                    });
+                }
+            }
+        }
+        
+        // Delete task
+        function deleteTask(taskId) {
+            Swal.fire({
+                title: '¿Eliminar esta tarea?',
+                text: "Esta acción no se puede deshacer.",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#e53e3e',
+                cancelButtonColor: '#4a5568',
+                confirmButtonText: 'Sí, eliminar',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    tasks = tasks.filter(t => t.id !== taskId);
+                    saveTasks();
+                    renderTasks(tasks);
+                    updateProgressAnalysis();
+                    updateAIRecommendations();
+                }
+            })
+        }
+        
+        // Show task details
+        function showTaskDetails(taskId) {
+            const task = tasks.find(t => t.id === taskId);
+            if (!task) return;
+            
+            const dueDate = new Date(task.dueDate);
+            const isOverdue = dueDate < new Date() && !task.completed;
+            
+            Swal.fire({
+                title: task.title,
+                html: `
+                    <div class="text-left space-y-3">
+                        ${task.description ? `<p class="text-gray-300">${task.description}</p>` : ''}
+                        
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <p class="text-sm text-gray-500">Fecha límite</p>
+                                <p class="${isOverdue ? 'text-red-400' : 'text-gray-200'}">${dueDate.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-500">Prioridad</p>
+                                <span class="px-2 py-1 text-xs rounded-full ${task.priority === 1 ? 'bg-red-500/20 text-red-300' : task.priority === 2 ? 'bg-yellow-500/20 text-yellow-300' : 'bg-green-500/20 text-green-300'}">
+                                    ${['Alta', 'Media', 'Baja'][task.priority - 1]}
+                                </span>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-500">Categoría</p>
+                                <p class="text-gray-200">${task.category}</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-500">Estado</p>
+                                <p class="${task.completed ? 'text-green-400' : 'text-gray-200'}">${task.completed ? 'Completada' : 'Pendiente'}</p>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-4 space-y-3">
+                            <div>
+                                <h4 class="font-medium text-indigo-400">Recomendación AI</h4>
+                                <p class="text-sm text-gray-300">${task.aiInsights.recommendation}</p>
+                            </div>
+                            
+                            <div>
+                                <h4 class="font-medium text-indigo-400">Consejos</h4>
+                                <ul class="list-disc list-inside text-sm text-gray-300 space-y-1">
+                                    ${task.aiInsights.tips.map(tip => `<li>${tip}</li>`).join('')}
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                `,
+                showConfirmButton: false,
+                showCloseButton: true,
+                width: '600px'
+            });
+        }
+        
+        // Filters
+        function filterTodayTasks() {
+            const today = new Date().toISOString().split('T')[0];
+            renderTasks(tasks.filter(task => task.dueDate === today));
+        }
+        
+        function filterHighPriority() {
+            renderTasks(tasks.filter(task => task.priority === 1));
+        }
+        
+        function filterPendingTasks() {
+            renderTasks(tasks.filter(task => !task.completed));
+        }
+        
+        function handleTaskSearch() {
+            const term = document.getElementById('taskSearch').value.toLowerCase();
+            if (!term) {
+                renderTasks(tasks);
+                return;
+            }
+            
+            renderTasks(tasks.filter(task => 
+                task.title.toLowerCase().includes(term) || 
+                task.description.toLowerCase().includes(term) ||
+                task.category.toLowerCase().includes(term)
+            ));
+        }
+        
+        // Progress analysis
+        function updateProgressAnalysis() {
+            const completed = tasks.filter(t => t.completed).length;
+            const total = tasks.length;
+            const rate = total > 0 ? Math.round((completed / total) * 100) : 0;
+            
+            const high = tasks.filter(t => t.priority === 1).length;
+            const medium = tasks.filter(t => t.priority === 2).length;
+            const low = tasks.filter(t => t.priority === 3).length;
+            
+            const upcoming = tasks
+                .filter(t => !t.completed && new Date(t.dueDate) > new Date())
+                .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate))
+                .slice(0, 3);
+            
+            progressAnalysis.innerHTML = `
+                <div class="space-y-4">
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-sm font-medium text-gray-300">Progreso</span>
+                            <span class="text-sm font-medium text-indigo-400">${rate}%</span>
+                        </div>
+                        <div class="w-full bg-gray-700 rounded-full h-2.5">
+                            <div class="progress-fill h-2.5 rounded-full" style="width: ${rate}%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-3 gap-4">
+                        <div class="bg-red-900/50 p-3 rounded-lg">
+                            <p class="text-xs text-red-400 font-medium">Alta</p>
+                            <p class="text-lg font-bold text-red-300">${high}</p>
+                        </div>
+                        <div class="bg-yellow-900/50 p-3 rounded-lg">
+                            <p class="text-xs text-yellow-400 font-medium">Media</p>
+                            <p class="text-lg font-bold text-yellow-300">${medium}</p>
+                        </div>
+                        <div class="bg-green-900/50 p-3 rounded-lg">
+                            <p class="text-xs text-green-400 font-medium">Baja</p>
+                            <p class="text-lg font-bold text-green-300">${low}</p>
+                        </div>
+                    </div>
+                    
+                    ${upcoming.length > 0 ? `
+                        <div>
+                            <h4 class="text-sm font-medium text-gray-300 mb-2">Próximas</h4>
+                            <div class="space-y-2">
+                                ${upcoming.map(task => `
+                                    <div class="flex items-center justify-between p-2 bg-gray-700/50 border border-gray-700 rounded-lg">
+                                        <span class="text-sm font-medium text-gray-200">${task.title}</span>
+                                        <span class="text-xs text-gray-400">${new Date(task.dueDate).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+        
+        // AI Recommendations
+        function updateAIRecommendations() {
+            const pending = tasks.filter(t => !t.completed);
+            
+            if (pending.length === 0) {
+                dynamicRecommendations.innerHTML = `
+                    <div class="p-4 text-center bg-gray-900/50 rounded-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 mx-auto text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" ></path>
+                        </svg>
+                        <h3 class="mt-2 text-sm font-medium text-gray-300">¡No hay tareas pendientes!</h3>
+                    </div>
+                `;
+                return;
+            }
+            
+            const toShow = pending.slice(0, 3);
+            
+            dynamicRecommendations.innerHTML = toShow.map(task => {
+                const dueDate = new Date(task.dueDate);
+                return `
+                    <div class="mb-4 last:mb-0 p-3 border border-gray-700 rounded-lg bg-gradient-to-r from-gray-700/50 to-gray-800">
+                        <h3 class="font-medium text-gray-100">${task.title}</h3>
+                        <p class="text-xs text-gray-400 mt-1">Vence ${dueDate.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+                        <p class="text-sm text-gray-300 mt-2">${task.aiInsights.recommendation}</p>
+                        <button class="mt-2 text-xs font-medium text-indigo-400 hover:text-indigo-300" data-task-id="${task.id}">
+                            Ver detalles →
+                        </button>
+                    </div>
+                `;
+            }).join('');
+            
+            document.querySelectorAll('[data-task-id]').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const taskId = this.dataset.taskId;
+                    showTaskDetails(taskId);
+                });
+            });
+        }
+        
+        // NOTIFICATION SYSTEM
+        function setupPushNotifications() {
+            if ("Notification" in window && Notification.permission !== "granted" && Notification.permission !== "denied") {
+                Notification.requestPermission();
+            }
+            
+            if ("serviceWorker" in navigator) {
+                navigator.serviceWorker.register('/service-worker.js')
+                    .then(() => console.log('Service Worker registrado'))
+                    .catch(err => console.error('Error SW:', err));
+            }
+        }
+        
+        function checkForTaskReminders() {
+            const now = new Date();
+            
+            tasks.forEach(task => {
+                if (task.completed || !task.reminder || !task.dueDate) return;
+                
+                const dueDate = new Date(task.dueDate);
+                const timeDiff = dueDate - now;
+                const hoursDiff = timeDiff / (1000 * 60 * 60);
+                
+                // Overdue
+                if (timeDiff <= 0) {
+                    const message = `"${task.title}" está vencida`;
+                    if (!notifications.some(n => n.id === `overdue_${task.id}`)) {
+                        showNotification("Tarea vencida", message);
+                        addNotification({
+                            id: `overdue_${task.id}`,
+                            title: "Tarea vencida",
+                            message: message,
+                            date: now.toISOString(),
+                            read: false,
+                            type: "task_overdue"
+                        });
+                    }
+                } 
+                // Due in 1 hour
+                else if (hoursDiff <= 1) {
+                    const message = `"${task.title}" vence en 1 hora`;
+                    if (!notifications.some(n => n.id === `urgent_${task.id}`)) {
+                        showNotification("Tarea urgente", message);
+                        addNotification({
+                            id: `urgent_${task.id}`,
+                            title: "Tarea urgente",
+                            message: message,
+                            date: now.toISOString(),
+                            read: false,
+                            type: "task_urgent"
+                        });
+                    }
+                }
+                // Due in 24 hours
+                else if (hoursDiff <= 24) {
+                    const message = `"${task.title}" vence mañana`;
+                    if (!notifications.some(n => n.id === `soon_${task.id}`)) {
+                        showNotification("Tarea próxima", message);
+                        addNotification({
+                            id: `soon_${task.id}`,
+                            title: "Tarea próxima",
+                            message: message,
+                            date: now.toISOString(),
+                            read: false,
+                            type: "task_soon"
+                        });
+                    }
+                }
+            });
+        }
+        
+        function showNotification(title, message) {
+            if (!("Notification" in window)) return;
+            
+            if (Notification.permission === "granted") {
+                new Notification(title, { 
+                    body: message,
+                    icon: 'https://placehold.co/192x192?text=TM',
+                    vibrate: [200, 100, 200]
+                });
+            }
+        }
+        
+        function addNotification(notification) {
+            if (notifications.some(n => n.id === notification.id)) return;
+            
+            notifications.unshift(notification);
+            saveNotifications();
+            updateNotificationCounter();
+            
+            if (!notificationModal.classList.contains('hidden')) {
+                renderNotifications();
+            }
+        }
+        
+        function renderNotifications() {
+            notificationList.innerHTML = '';
+            
+            if (notifications.length === 0) {
+                notificationList.innerHTML = `
+                    <div class="p-4 text-center text-gray-500">
+                        No hay notificaciones
+                    </div>
+                `;
+                return;
+            }
+            
+            notifications.forEach(notification => {
+                const notificationElement = document.createElement('div');
+                notificationElement.className = `p-3 rounded-lg ${notification.read ? 'bg-gray-700/50' : 'bg-indigo-900/30'} border border-gray-700`;
+                notificationElement.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div class="flex-1">
+                            <h4 class="font-medium ${notification.read ? 'text-gray-200' : 'text-indigo-300'}">${notification.title}</h4>
+                            <p class="text-sm text-gray-400 mt-1">${notification.message}</p>
+                            <p class="text-xs text-gray-500 mt-2">${new Date(notification.date).toLocaleString('es-ES')}</p>
+                        </div>
+                        <button class="mark-as-read-btn p-1 text-gray-500 hover:text-indigo-400" data-id="${notification.id}">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" ></path>
+                            </svg>
+                        </button>
+                    </div>
+                `;
+                notificationList.appendChild(notificationElement);
+            });
+            
+            document.querySelectorAll('.mark-as-read-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const notificationId = this.dataset.id;
+                    markNotificationAsRead(notificationId);
+                });
+            });
+        }
+        
+        function markNotificationAsRead(notificationId) {
+            const notification = notifications.find(n => n.id === notificationId);
+            if (notification && !notification.read) {
+                notification.read = true;
+                saveNotifications();
+                updateNotificationCounter();
+                renderNotifications();
+            }
+        }
+        
+        function updateNotificationCounter() {
+            const unread = notifications.filter(n => !n.read).length;
+            
+            if (unread > 0) {
+                notificationCounter.textContent = unread;
+                notificationCounter.classList.remove('hidden');
+            } else {
+                notificationCounter.classList.add('hidden');
+            }
+        }
+        
+        function clearAllNotifications() {
+            notifications = [];
+            saveNotifications();
+            updateNotificationCounter();
+            renderNotifications();
+        }
+        
+        function toggleNotificationModal() {
+            if (notificationModal.classList.contains('hidden')) {
+                notifications.forEach(n => n.read = true);
+                saveNotifications();
+                updateNotificationCounter();
+            }
+            
+            notificationModal.classList.toggle('hidden');
+            renderNotifications();
+        }
+        
+        function closeModal() {
+            notificationModal.classList.add('hidden');
+        }
+        
+        function testNotification() {
+            showNotification("Prueba de notificación", "¡El sistema de notificaciones está funcionando correctamente!");
+            addNotification({
+                id: `test_${Date.now()}`,
+                title: "Prueba de notificación",
+                message: "Esta es una notificación de prueba",
+                date: new Date().toISOString(),
+                read: false,
+                type: "test"
+            });
+        }
+        
+        // Helper functions
+        function getRandomColor() {
+            const colors = ['#FFBB86FC', '#FF80CBC4', '#FF8C9EFF', '#FF80DEEA', '#FFB39DDB', '#FF90CAF9'];
+            return colors[Math.floor(Math.random() * colors.length)];
+        }
+        
+        function saveTasks() {
+            localStorage.setItem('taskmaster-pro-tasks', JSON.stringify(tasks));
+        }
+        
+        function saveNotifications() {
+            localStorage.setItem('taskmaster-pro-notifications', JSON.stringify(notifications));
+        }
+        
+        // Initialize notification permission
+        document.addEventListener('DOMContentLoaded', function() {
+            if ("Notification" in window) {
+                Notification.requestPermission();
+            }
+            
+            // Check reminders every minute
+            setInterval(checkForTaskReminders, 60000);
+        });
+
+    </script>
+        <div class="mt-auto pt-6 border-t border-gray-700">
+            <p class="text-gray-500 text-xs text-center">
+              <b> Desarrollado por Nicolás Matto</b>
+            </p>
+        </div>
+
+</body>
+</html>
+
